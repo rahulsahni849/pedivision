@@ -18,18 +18,35 @@ class TestModuleRegistry {
     return this.modules.get(id);
   }
 
-  getAll(tier?: PackageTier): TestModuleDefinition[] {
-    const all = Array.from(this.modules.values());
-    if (!tier) return all;
-    return all.filter((m) => isFeatureEnabled(`tests-${m.id}`, tier));
+  getAll(): TestModuleDefinition[] {
+    return Array.from(this.modules, ([_, v]) => v);
   }
 
-  getEnabled(tier: PackageTier): TestModuleDefinition[] {
-    return this.getAll(tier).filter((m) => m.enabled);
+  getAvailable(tier: PackageTier, enabledOverrides?: Record<string, boolean>): TestModuleDefinition[] {
+    const all = Array.from(this.modules, ([_, v]) => v);
+    return all.map((m) => {
+      const tierEnabled = isFeatureEnabled(`tests-${m.id}`, tier);
+      const override = enabledOverrides?.[m.id];
+      const enabled = override !== undefined ? override : tierEnabled;
+      return { ...m, enabled: enabled && tierEnabled };
+    });
   }
 
-  getPlugAndPlay(): TestModuleDefinition[] {
-    return Array.from(this.modules.values()).filter((m) => !!m.component);
+  getEnabled(tier: PackageTier, enabledOverrides?: Record<string, boolean>): TestModuleDefinition[] {
+    return this.getAvailable(tier, enabledOverrides).filter((m) => m.enabled);
+  }
+
+  setEnabled(id: TestType, enabled: boolean): void {
+    const module = this.modules.get(id);
+    if (module) {
+      this.modules.set(id, { ...module, enabled });
+    }
+  }
+
+  reset(): void {
+    this.modules.forEach((mod, id) => {
+      this.modules.set(id, { ...mod, enabled: true });
+    });
   }
 
   unregister(id: TestType): void {
@@ -43,6 +60,9 @@ class TestModuleRegistry {
 
 export const testRegistry = new TestModuleRegistry();
 
-export function cloneModule(base: TestModuleDefinition, overrides: Partial<TestModuleDefinition>): TestModuleDefinition {
+export function cloneModule(
+  base: TestModuleDefinition,
+  overrides: Partial<TestModuleDefinition>
+): TestModuleDefinition {
   return { ...base, ...overrides };
 }

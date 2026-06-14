@@ -1,21 +1,37 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { Sidebar } from "@/components/layout/sidebar";
 import { Header } from "@/components/layout/header";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useAuthStore } from "@/stores/auth-store";
+import { useModuleToggles } from "@/stores/module-toggles";
+import { testRegistry } from "@/lib/plugin-registry";
 import { PACKAGES, getUpsellFeatures, getAllFeaturesForTier } from "@/lib/features";
-import type { PackageTier, FeatureFlag } from "@/types";
-import { Shield, Check, Lock, Crown, Star, Zap, ArrowUp } from "lucide-react";
+import type { PackageTier } from "@/types";
+import { Shield, Check, Lock, Crown, Star, Zap, ArrowUp, Puzzle, ToggleLeft, ToggleRight } from "lucide-react";
+
+const defaultModules = [
+  { id: "preferential-looking", name: "Preferential Looking", ageRange: "6mo-3yr" },
+  { id: "tumbling-e", name: "Tumbling E", ageRange: "2.5-5yr" },
+  { id: "lea-symbols", name: "LEA Symbols", ageRange: "2-4yr" },
+  { id: "landolt-c", name: "Landolt C", ageRange: "3-5yr" },
+  { id: "color-vision", name: "Color Vision", ageRange: "3-5yr" },
+  { id: "stereopsis", name: "Stereopsis", ageRange: "3-5yr" },
+  { id: "cover-test", name: "Cover Test", ageRange: "All" },
+];
 
 export default function SettingsPage() {
   const user = useAuthStore((s) => s.user);
   const tier = (user?.packageTier || "free") as PackageTier;
   const currentPkg = PACKAGES[tier];
   const [tab, setTab] = useState("general");
+  const overrides = useModuleToggles((s) => s.overrides);
+  const setModuleEnabled = useModuleToggles((s) => s.setEnabled);
+  const resetAll = useModuleToggles((s) => s.resetAll);
+  const isAdmin = user?.role === "admin";
 
   const upsell = getUpsellFeatures(tier);
 
@@ -32,7 +48,7 @@ export default function SettingsPage() {
             <div className="flex items-center gap-3">
               <h2 className="text-xl font-semibold text-gray-900">Settings</h2>
               <div className="flex gap-1 bg-gray-100 rounded-lg p-1">
-                {["general", "package", "compliance"].map((t) => (
+                {["general", "package", "compliance", ...(isAdmin ? ["modules"] : [])].map((t) => (
                   <button
                     key={t}
                     onClick={() => setTab(t)}
@@ -179,7 +195,52 @@ export default function SettingsPage() {
               </>
             )}
 
-            {tab === "compliance" && (
+            {tab === "modules" && isAdmin && (
+            <>
+              <Card>
+                <CardHeader>
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <Puzzle className="h-5 w-5 text-clinical-600" />
+                      <h3 className="text-sm font-semibold text-gray-900">Test Module Management</h3>
+                    </div>
+                    <Button variant="ghost" size="sm" onClick={resetAll}>Reset All</Button>
+                  </div>
+                </CardHeader>
+                <CardContent>
+                  <p className="text-xs text-gray-500 mb-4">
+                    Enable or disable individual test modules. Disabled modules are hidden from the test selection page.
+                  </p>
+                  <div className="space-y-2">
+                    {defaultModules.map((mod) => {
+                      const enabled = overrides[mod.id] !== undefined ? overrides[mod.id] : true;
+                      return (
+                        <div key={mod.id} className="flex items-center justify-between bg-gray-50 rounded-lg px-4 py-3">
+                          <div>
+                            <p className="text-sm font-medium text-gray-900">{mod.name}</p>
+                            <p className="text-xs text-gray-500">{mod.ageRange}</p>
+                          </div>
+                          <button
+                            onClick={() => setModuleEnabled(mod.id as any, !enabled)}
+                            className={`flex items-center gap-2 text-xs font-bold uppercase tracking-wider px-3 py-1.5 rounded-full transition-colors ${
+                              enabled
+                                ? "bg-green-50 text-green-700 hover:bg-green-100"
+                                : "bg-gray-200 text-gray-500 hover:bg-gray-300"
+                            }`}
+                          >
+                            {enabled ? <ToggleRight className="h-4 w-4" /> : <ToggleLeft className="h-4 w-4" />}
+                            {enabled ? "Enabled" : "Disabled"}
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </CardContent>
+              </Card>
+            </>
+          )}
+
+          {tab === "compliance" && (
               <Card>
                 <CardHeader>
                   <div className="flex items-center gap-2">

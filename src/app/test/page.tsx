@@ -1,16 +1,16 @@
 "use client";
 
-import { useMemo } from "react";
 import { Sidebar } from "@/components/layout/sidebar";
 import { Header } from "@/components/layout/header";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { SessionStepper } from "@/components/layout/session-stepper";
 import { useAuthStore } from "@/stores/auth-store";
+import { useModuleToggles } from "@/stores/module-toggles";
 import { testRegistry } from "@/lib/plugin-registry";
 import type { TestModuleDefinition, TestType } from "@/types";
 import {
-  Eye, Grid3X3, Shapes, Circle, Palette, Layers, Stethoscope, Lock, Zap,
+  Eye, Grid3X3, Shapes, Circle, Palette, Layers, Stethoscope, Zap,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 
@@ -40,7 +40,8 @@ export default function TestSelectionPage() {
   const tier = (user?.packageTier || "free") as any;
 
   testRegistry.registerMany(defaultModules);
-  const availableModules = testRegistry.getEnabled(tier);
+  const overrides = useModuleToggles((s) => s.overrides);
+  const availableModules = testRegistry.getEnabled(tier, overrides);
 
   return (
     <div className="flex h-screen">

@@ -1,0 +1,123 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  admin
+  clinician
+  technician
+  readonly
+}
+
+enum TestType {
+  preferential_looking
+  tumbling_e
+  lea_symbols
+  landolt_c
+  color_vision
+  stereopsis
+  cover_test
+}
+
+enum Eye {
+  OD
+  OS
+  OU
+}
+
+model User {
+  id         String   @id @default(cuid())
+  role       Role     @default(clinician)
+  name       String
+  email      String   @unique
+  password   String
+  practiceId String
+  mfaEnabled Boolean  @default(false)
+  createdAt  DateTime @default(now())
+  visits     Visit[]
+}
+
+model Patient {
+  id              String   @id @default(cuid())
+  name            String
+  dob             DateTime
+  gender          String
+  guardianName    String
+  guardianContact String
+  practiceId      String
+  createdAt       DateTime @default(now())
+  visits          Visit[]
+}
+
+model Visit {
+  id            String          @id @default(cuid())
+  patientId     String
+  clinicianId   String
+  date          DateTime        @default(now())
+  deviceId      String
+  calibrationId String
+  notes         String?
+  patient       Patient         @relation(fields: [patientId], references: [id])
+  clinician     User            @relation(fields: [clinicianId], references: [id])
+  testSessions  TestSession[]
+  acuityResults AcuityResult[]
+  clinicalReport ClinicalReport?
+}
+
+model TestSession {
+  id        String   @id @default(cuid())
+  visitId   String
+  testType  TestType
+  eye       Eye
+  startTime DateTime
+  endTime   DateTime?
+  visit     Visit    @relation(fields: [visitId], references: [id])
+  trials    TrialResult[]
+}
+
+model TrialResult {
+  id             String   @id @default(cuid())
+  sessionId      String
+  stimulusParams Json
+  response       String
+  correct        Boolean
+  reactionTimeMs Int
+  gazeConfidence Float
+  session        TestSession @relation(fields: [sessionId], references: [id])
+}
+
+model AcuityResult {
+  id           String   @id @default(cuid())
+  visitId      String
+  testType     TestType
+  eye          Eye
+  vaSnellen    String
+  vaLogmar     Float
+  thresholdCpd Float?
+  referralFlag Boolean  @default(false)
+  visit        Visit    @relation(fields: [visitId], references: [id])
+}
+
+model Calibration {
+  id        String   @id @default(cuid())
+  deviceId  String
+  ppi       Int
+  mmPerPx   Float
+  date      DateTime @default(now())
+  method    String
+  expiresAt DateTime
+}
+
+model ClinicalReport {
+  id          String   @id @default(cuid())
+  visitId     String   @unique
+  generatedAt DateTime @default(now())
+  pdfUrl      String
+  version     String   @default("1.0")
+  visit       Visit    @relation(fields: [visitId], references: [id])
+}
